@@ -1,0 +1,125 @@
+{
+  "mappings": [
+    {
+      "name": "standing order starting on a past date is refused",
+      "priority": 5,
+      "request": {
+        "method": "POST", "urlPathPattern": "/api/accounts/[A-Z0-9-]+/standing-orders",
+        "bodyPatterns": [ { "matchesJsonPath": "$[?(@.firstRunOn == '2020-01-01')]" } ]
+      },
+      "response": {
+        "status": 422,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "error": { "code": "START_DATE_IN_PAST", "message": "firstRunOn 2020-01-01 is in the past" } }
+      }
+    },
+    {
+      "name": "standing order created",
+      "priority": 6,
+      "request": {
+        "method": "POST", "urlPathPattern": "/api/accounts/[A-Z0-9-]+/standing-orders",
+        "bodyPatterns": [
+          { "matchesJsonPath": "$.toAccount" },
+          { "matchesJsonPath": "$.frequency" },
+          { "matchesJsonPath": "$.firstRunOn" },
+          { "matchesJsonPath": "$[?(@.amount > 0)]" }
+        ]
+      },
+      "response": {
+        "status": 201,
+        "headers": { "Content-Type": "application/json" },
+        "body": "{\"standingOrderId\":\"SO-{{randomValue length=6 type='NUMERIC'}}\",\"accountId\":\"{{request.pathSegments.[2]}}\",\"toAccount\":\"{{jsonPath request.body '$.toAccount'}}\",\"amount\":{{jsonPath request.body '$.amount'}},\"frequency\":\"{{jsonPath request.body '$.frequency'}}\",\"status\":\"ACTIVE\",\"firstRunOn\":\"{{jsonPath request.body '$.firstRunOn'}}\",\"nextRunOn\":\"{{jsonPath request.body '$.firstRunOn'}}\",\"createdOn\":\"{{now format='yyyy-MM-dd'}}\"}"
+      }
+    },
+    {
+      "name": "standing order with a missing field or non-positive amount",
+      "priority": 8,
+      "request": { "method": "POST", "urlPathPattern": "/api/accounts/[A-Z0-9-]+/standing-orders" },
+      "response": {
+        "status": 400,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "error": { "code": "VALIDATION_ERROR", "message": "toAccount, frequency, firstRunOn and a positive amount are required", "fields": ["amount"] } }
+      }
+    },
+    {
+      "name": "standing orders of ACC-1001",
+      "request": { "method": "GET", "urlPath": "/api/accounts/ACC-1001/standing-orders" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": {
+          "accountId": "ACC-1001",
+          "standingOrders": [
+            { "standingOrderId": "SO-7001", "accountId": "ACC-1001", "toAccount": "ACC-2002", "amount": 1200.00, "frequency": "MONTHLY", "status": "ACTIVE", "firstRunOn": "2026-01-05", "nextRunOn": "2027-01-05" },
+            { "standingOrderId": "SO-7002", "accountId": "ACC-1001", "toAccount": "ACC-3003", "amount": 250.00, "frequency": "WEEKLY", "status": "ACTIVE", "firstRunOn": "2026-06-01", "nextRunOn": "2026-12-21" }
+          ]
+        }
+      }
+    },
+    {
+      "name": "SO-7001 is active",
+      "scenarioName": "SO-7001 lifecycle",
+      "requiredScenarioState": "Started",
+      "request": { "method": "GET", "urlPath": "/api/standing-orders/SO-7001" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "standingOrderId": "SO-7001", "accountId": "ACC-1001", "toAccount": "ACC-2002", "amount": 1200.00, "frequency": "MONTHLY", "status": "ACTIVE", "firstRunOn": "2026-01-05", "nextRunOn": "2027-01-05" }
+      }
+    },
+    {
+      "name": "cancel SO-7001",
+      "scenarioName": "SO-7001 lifecycle",
+      "requiredScenarioState": "Started",
+      "newScenarioState": "cancelled",
+      "request": { "method": "DELETE", "urlPath": "/api/standing-orders/SO-7001" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "body": "{\"standingOrderId\":\"SO-7001\",\"accountId\":\"ACC-1001\",\"toAccount\":\"ACC-2002\",\"amount\":1200.00,\"frequency\":\"MONTHLY\",\"status\":\"CANCELLED\",\"firstRunOn\":\"2026-01-05\",\"cancelledOn\":\"{{now format='yyyy-MM-dd'}}\"}"
+      }
+    },
+    {
+      "name": "SO-7001 after cancellation",
+      "scenarioName": "SO-7001 lifecycle",
+      "requiredScenarioState": "cancelled",
+      "request": { "method": "GET", "urlPath": "/api/standing-orders/SO-7001" },
+      "response": {
+        "status": 200,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "standingOrderId": "SO-7001", "accountId": "ACC-1001", "toAccount": "ACC-2002", "amount": 1200.00, "frequency": "MONTHLY", "status": "CANCELLED", "firstRunOn": "2026-01-05" }
+      }
+    },
+    {
+      "name": "cancel SO-7001 again",
+      "scenarioName": "SO-7001 lifecycle",
+      "requiredScenarioState": "cancelled",
+      "request": { "method": "DELETE", "urlPath": "/api/standing-orders/SO-7001" },
+      "response": {
+        "status": 409,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "error": { "code": "ALREADY_CANCELLED", "message": "Standing order SO-7001 is already cancelled" } }
+      }
+    },
+    {
+      "name": "unknown standing order",
+      "priority": 9,
+      "request": { "method": "GET", "urlPathPattern": "/api/standing-orders/[A-Z0-9-]+" },
+      "response": {
+        "status": 404,
+        "headers": { "Content-Type": "application/json" },
+        "body": "{\"error\":{\"code\":\"STANDING_ORDER_NOT_FOUND\",\"message\":\"Standing order {{request.pathSegments.[2]}} not found\"}}"
+      }
+    },
+    {
+      "name": "cancel unknown standing order",
+      "priority": 9,
+      "request": { "method": "DELETE", "urlPathPattern": "/api/standing-orders/[A-Z0-9-]+" },
+      "response": {
+        "status": 404,
+        "headers": { "Content-Type": "application/json" },
+        "body": "{\"error\":{\"code\":\"STANDING_ORDER_NOT_FOUND\",\"message\":\"Standing order {{request.pathSegments.[2]}} not found\"}}"
+      }
+    }
+  ]
+}

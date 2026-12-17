@@ -17,7 +17,7 @@ PicoContainer. Every scenario's HTTP transcript is attached to the Cucumber repo
 
 Matching UI frameworks for the banking domain: `banking-selenium-java` and `banking-playwright-dotnet`.
 
-## Features and scenarios (13)
+## Features and scenarios (20)
 
 | Feature (tag) | Scenario |
 |---|---|
@@ -34,6 +34,13 @@ Matching UI frameworks for the banking domain: `banking-selenium-java` and `bank
 | money-movements | A transfer without a destination account is rejected |
 | transactions (`@transactions`) | The full statement lists every transaction |
 | transactions | The statement can be filtered to debits |
+| standing-orders (`@standing-orders`) | A monthly standing order is set up as active |
+| standing-orders | A standing order with a zero amount is rejected |
+| standing-orders | A standing order starting in the past is refused |
+| standing-orders | An account's standing orders are listed |
+| standing-orders | Cancelling a standing order marks it cancelled |
+| standing-orders | Cancelling the same standing order twice is a conflict |
+| standing-orders | An unknown standing order returns 404 |
 
 Responses are also validated against JSON schemas in `src/test/resources/schemas`.
 
@@ -79,7 +86,7 @@ src/test/java/com/bank/api/bdd/
   support/ScenarioContext.java    per-scenario state (service, last response, remembered values)
   runners/TestRunner.java         Cucumber + TestNG runner
 src/test/resources/
-  features/                       accounts, money-movements, transactions
+  features/                       accounts, money-movements, transactions, standing-orders
   schemas/                        account, transaction, error
   wiremock/mappings/              the API stub (accounts, money-movements, transactions, unauthorized)
   config.properties
